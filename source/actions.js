@@ -1,0 +1,56 @@
+const on=(id,fn)=>$(id).onclick=fn,btn=(id,label,active=false)=>'<button id="'+id+'" class="'+(active?'active':'')+'">'+label+'</button>',nav=a=>'<nav>'+a.join('')+'</nav>';
+function panel(title,html){$('panel').innerHTML='<h2>'+title+'</h2>'+html;$('msg').textContent='';if(!dlg.open)dlg.showModal();dlg.scrollTop=0}
+function choose(title,items,cb,current=-1,extra=''){panel(title,nav(items.map((x,i)=>btn('opt'+i,x,i===current)))+extra);items.forEach((_,i)=>on('opt'+i,()=>{dlg.close();cb(i)}))}
+on('close',()=>dlg.close());dlg.onclose=wake;
+on('play',play);on('undo',()=>{if(historyList.length)apply(historyList.pop());else hint('还没有改动')});
+on('style',()=>{flat=!flat;resize()});
+on('weather',()=>choose('时段与天气',climates.map((w,i)=>w+' · '+voices[i]),i=>{weather=i;voice=-1;resize();air();hear([0,2,0])},weather,'<p>换天气时，乐器会跟着变。也可以在编曲里单独选择乐器。</p>'));
+function flock(m){replaceSong(m)}
+on('shuffle',()=>choose('风一吹，换一首歌',moods,flock,-1,'<p>每首包含四个乐章，会替换当前乐谱，可撤回。双击杆身也能换曲。</p>'+btn('shake','开启摇一摇')));
+$('dlg').addEventListener('click',async e=>{if(e.target.id!=='shake')return;try{if(!window.DeviceMotionEvent)throw Error();if(DeviceMotionEvent.requestPermission&&await DeviceMotionEvent.requestPermission()!=='granted')throw Error();let lastTime=0;window.ondevicemotion=v=>{let a=v.acceleration;if(a&&Math.hypot(a.x,a.y,a.z)>19&&performance.now()-lastTime>2600&&!dlg.open&&!drag){lastTime=performance.now();flock(4)}};dlg.close();hint('已启用摇动监听 · 需设备支持运动传感器')}catch{$('msg').textContent='当前设备无法使用摇动，请双击电线杆。'}});
+on('daily',()=>{panel('今日之歌','<p class="meta">'+date()+'　/　'+routes[city]+' 路</p><p>今天，有 '+today().birds.length+' 只乌鸦停在这里。<br>听听它们想唱些什么吧。</p>'+btn('restore','播放今日之歌',true)+'<p class="meta">每天一首，按本地日期更新。可以撤回。</p>');on('restore',()=>{remember();apply(today());dlg.close();play()})});
+on('help',help);
+function options(a,s){return a.map((x,i)=>'<option '+(i===s?'selected':'')+'>'+x+'</option>').join('')}
+function music(){panel('编曲台','<div class="meta">'+sequence().length+' 只乌鸦　·　每段 '+N+' 格　·　'+(lengthSteps()*beat()).toFixed(1)+' 秒</div><label>乐器<select id="voice">'+options(['随天气 · '+voices[weather],...voices],voice+1)+'</select></label><label>速度<input id="tempo" type="range" min="40" max="160" value="'+bpm+'"><span id="speed">'+bpm+' BPM</span></label><label>音乐音量<input id="volume" type="range" min="0" max="100" value="'+100*volume+'"></label><label class="ambient-level">环境声<input id="ambientVolume" aria-label="环境声音量" type="range" min="0" max="100" value="'+Math.round(100*ambientVolume)+'"><span id="ambientValue">'+Math.round(100*ambientVolume)+'%</span></label>'+nav([btn('sections','分段乐谱 · '+pages().length+' 段',true),btn('numbered','简谱预览')])+nav([8,16,24,32].map(n=>btn('n'+n,n+' 格',n===N)))+nav([btn('cycle','循环',loop),btn('ambient','环境声',amb),btn('grid','音位提示',guide)])+nav([btn('listen','试听 / 停止'),btn('reset','清空本段'),btn('fresh','新建五线谱')])+(currentSeek()?nav([btn('fromHead','恢复从头播放')]):'')+nav([btn('wav','导出 WAV',true),btn('mid','导出 MIDI'),btn('drafts','我的草稿')])+'<p class="meta draft-status">'+draftEsc(draftStatus())+'</p><div class="meta">WAV 导出一遍旋律，不含环境声。MIDI 保留音符和速度，音色由播放器决定。</div>');
+$('voice').onchange=e=>{voice=e.target.selectedIndex-1;hear([0,2,0])};$('tempo').oninput=e=>{stop();bpm=+e.target.value;$('speed').textContent=bpm+' BPM';$('panel').querySelector('.meta').textContent=sequence().length+' 只乌鸦 · 每段 '+N+' 格 · '+(lengthSteps()*beat()).toFixed(1)+' 秒'};
+$('volume').oninput=e=>{volume=e.target.value/100;if(master)master.gain.value=volume};
+$('ambientVolume').oninput=e=>{setAmbientVolume(Number(e.target.value)/100);$('ambientValue').textContent=e.target.value+'%'};
+if($('fromHead'))on('fromHead',()=>{stop();clearSeek();dlg.close();hint('已恢复从头播放')});on('sections',book);on('numbered',()=>numberedPreview());on('drafts',draftPanel);on('listen',play);on('ambient',()=>{unlock();amb=!amb;air();music()});on('cycle',()=>{loop=!loop;stop();music()});on('grid',()=>{guide=!guide;resize();dlg.close()});
+for(let n of [8,16,24,32])on('n'+n,()=>{if(n===N)return;stop();remember();clearSeek();N=n;flip(pageIndex,pages().map(list=>list.filter(a=>a[0]<n)));resize();music();$('msg').textContent='各段同步缩放，缩短时移除超出范围的音符，可撤回。'});
+on('fresh',()=>{stop();let create=()=>{remember();apply({birds:[],lower:0,upper:4,city,N:16,voice,weather,flat,bpm});dlg.close();hint('已新建五线谱 · 可撤回')};if(!sequence().length&&other.length===0)return create();panel('新建一首旋律？','<p>这会清空当前 '+pages().length+' 个乐章并恢复五根线，可撤回。如果想保留作品，先另存草稿或明信片。</p>'+nav([btn('cancelEdit','取消'),btn('performEdit','确认新建',true)]));on('cancelEdit',music);on('performEdit',create)});on('reset',()=>{stop();if(!birds.length){$('msg').textContent='本乐章已是空白';return}panel('清空当前乐章？','<p>删除本段 '+birds.length+' 个音符，保留其他乐章，可撤回。</p>'+nav([btn('cancelEdit','取消'),btn('performEdit','确认清空',true)]));on('cancelEdit',music);on('performEdit',()=>{remember();clearSeek();birds=[];dlg.close();hint('已清空本乐章 · 可撤回')})});on('wav',wav);on('mid',midi)}
+on('music',music);
+function download(blob,name){let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+function encode(o){return btoa(unescape(encodeURIComponent(JSON.stringify(o))))}
+function decode(s){return JSON.parse(decodeURIComponent(escape(atob(s))))}
+function getLetter(){return {...copy(),title:$('subject').value.trim()||'那天的黄昏',text:$('words').value,from:$('from').value,day:date()}}
+function letter(){
+panel('寄一段黄昏','<div class="meta">'+date()+'　·　'+locations[city]+' · '+climates[weather]+' · '+pages().length+' 段 · '+sequence().length+' 只乌鸦</div><label>曲名<input id="subject" maxlength="36" placeholder="那天的黄昏"></label><textarea id="words" maxlength="220" rows="4" placeholder="今天回家的路上，我替你收集了一小段黄昏。"></textarea><label>署名<input id="from" maxlength="24" placeholder="匿名"></label>'+nav([btn('preview','预览'),btn('file','保存有声网页',true)])+nav([btn('link',location.protocol.startsWith('http')?'复制分享链接':'复制分享码'),btn('import','打开分享码')])+(received?btn('original','重看收到的信'):'')+'<p class="meta">把下载的 HTML 文件发给朋友，用浏览器打开就能听和续写。分享码需在同版网页打开。留言随作品保存，请留意隐私。</p>');
+$('subject').value=details.title||'';$('words').value=details.text||'';$('from').value=details.from||'';
+for(let id of ['subject','words','from'])$(id).oninput=()=>details=getLetter();
+on('preview',()=>readLetter(getLetter(),true));
+on('file',()=>{let data=encode(getLetter()),html=template.replace(/(<script id="gift" type="application\/json">)[^<]*/,'$1"'+data+'"');download(new Blob([html],{type:'text/html;charset=utf-8'}),'音乐明信片-'+date()+'.html');$('msg').textContent='已生成明信片，请查看浏览器下载列表。'});
+on('link',async()=>{let code='579-'+encode(getLetter());if(location.protocol.startsWith('http'))code=location.href.split('#')[0]+'#'+code;try{await navigator.clipboard.writeText(code);$('msg').textContent='已复制。'}catch{let a=document.createElement('textarea');a.value=code;$('msg').replaceChildren(a);a.select()}});
+if(received)on('original',()=>readLetter(received));
+on('import',()=>{panel('打开分享码','<textarea id="paste" rows="5" placeholder="粘贴 579- 开头的分享码"></textarea>'+btn('load','打开'));on('load',()=>{try{openCode($('paste').value.trim().split('579-').pop(),true)}catch{$('msg').textContent='没有读懂这段分享码，请检查是否完整。'}})})}
+function readLetter(a,preview=false){
+panel('音乐明信片','<canvas id="scene" style="position:static;width:100%;border-radius:8px;margin-bottom:10px"></canvas><div class="stamp">'+routes[a.city??0]+'</div><div class="meta" id="when"></div><h3 id="name"></h3><div class="letter" id="bodytext"></div><p id="author" style="text-align:right"></p>'+nav([btn('hear','▶ 听这首歌',true),btn('reply',preview?'继续写信':'续写这首歌')]));
+let mini=$('scene');mini.width=760;mini.height=320;let ctx=mini.getContext('2d');let saved=copy();if(!preview)apply(structuredClone(a));let page=c;c=ctx;ctx.save();ctx.drawImage(bg,0,bg.height*.22,bg.width,bg.height*.67,0,0,760,320);ctx.scale(760/W,320/(H*.67));ctx.translate(0,-H*.22);if(typeof drawWeatherUnderlay==='function')drawWeatherUnderlay(ctx,performance.now()/1000);a.birds.forEach(([i,j,r],n)=>{ctx.save();ctx.translate(X(i),Y(i,j));ctx.scale(1,760*H*.67/(320*W));crow(0,0,n,r);ctx.restore()});ctx.restore();c=page;if(!preview)apply(saved);
+$('when').textContent=a.day+'　·　'+locations[a.city??0]+' · '+climates[a.weather]+' · '+(1+(a.other||[]).length)+' 段 · '+[a.birds,...(a.other||[])].flat().length+' 只乌鸦';$('name').textContent=a.title;$('bodytext').textContent=a.text||'每一只乌鸦，都在唱自己的音符。';$('author').textContent='—— '+(a.from||'匿名');
+on('hear',()=>{if(!preview){draftProtectGift(a);remember();apply(structuredClone(a));draftPreviewBaseline()}dlg.close();stop();clearSeek();play()});on('reply',()=>{if(preview)return letter();draftProtectGift(a);remember();apply(structuredClone(a));details={title:a.title.slice(0,31)+' · 续'};draftStartContinuation(a.title);dlg.close();hint('续写已另存为草稿，原草稿仍保留')})}
+function openCode(code,save=false){let a=decode(code);if(!valid(a)||!['title','from','text','day'].every(k=>typeof a[k]==='string'&&a[k].length<500))throw Error();draftProtectGift(a);if(save)remember();received=a;apply(structuredClone(a));readLetter(a);draftPreviewBaseline()}
+on('post',letter);
+cv.oncontextmenu=e=>e.preventDefault();
+cv.onpointerdown=e=>{if(drag||!e.isPrimary||e.button!==0||flight)return;let x=e.clientX,y=e.clientY,a=pick(x,y);
+if(zone(x,y)){hit(zone(x,y),e.pointerType==='touch');return}if(a){if(start!==null)stop();cv.setPointerCapture(e.pointerId);drag={a,x:X(a[0]),y:Y(...a),u:x,v:y,id:e.pointerId};hear(a);hold=setTimeout(()=>{if(!drag)return;drag=null;stop();edit(a)},510)}
+
+else {let q=snap(x,y);if(q&&!birds.some(r=>r[0]===q[0]&&r[1]===q[1])){if(start!==null)stop();remember();q.push(0);birds.push(q);hear(q)}}};
+cv.onpointermove=e=>{let x=e.clientX,y=e.clientY;mouse=[x,y];if(e.pointerType!=='touch')showPole(zone(x,y));if(drag&&drag.id===e.pointerId){if(Math.hypot(x-drag.u,y-drag.v)>5)clearTimeout(hold);drag.x=X(drag.a[0])+x-drag.u;drag.y=Y(...drag.a)+y-drag.v}else cv.style.cursor=pick(x,y)?'grab':zone(x,y)||snap(x,y)?'pointer':'default'};
+cv.onpointerleave=e=>{mouse=[-999,-999];if(e.pointerType!=='touch')showPole(null)};cv.onpointercancel=()=>{clearTimeout(hold);drag=null};
+cv.onpointerup=e=>{clearTimeout(hold);if(!drag||drag.id!==e.pointerId)return;let {a,x,y}=drag;drag=null;let q=snap(x,y);if(q&&birds.some(r=>r[0]===q[0]&&r[1]===q[1])){if(q[0]!==a[0]||q[1]!==a[1])hint('这个音位已有乌鸦 · 原音符保留');return}remember();birds=birds.filter(r=>r!==a);if(q){q.push(a[2]);if(a.length===4&&a[1]===q[1])q.push(a[3]);birds.push(q);hear(q)}else flights.push({x,y,t:performance.now()/1000,r:a[2]})};
+onkeydown=e=>{wake();if(dlg.open||e.target?.closest?.('input,select,textarea,[contenteditable=true]'))return;if(e.code==='Space'&&!e.repeat&&!e.target?.closest?.('button')){e.preventDefault();play()}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&!e.shiftKey){e.preventDefault();$('undo').click()}};
+addEventListener('pointerdown',wake,true);addEventListener('pointermove',wake);onresize=resize;init();flip(0,[initial.birds,...initial.other]);resize();wake();hint();draftInit();
+function loadGift(){try{let data=location.hash.startsWith('#579-')?location.hash.slice(5):JSON.parse($('gift').textContent);if(data)openCode(data)}catch{hint('明信片无法读取，已保留当前旋律')}}Promise.all(tiles.map(im=>im.decode())).then(()=>{resize();loadGift()});onhashchange=loadGift;requestAnimationFrame(draw);
+
+
+
+
