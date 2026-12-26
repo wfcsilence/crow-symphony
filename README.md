@@ -95,4 +95,7 @@ crow-symphony/
 
 **说明：** 城市画面是艺术化压缩构图，非精确地理位置图；公交车辆以各地特征为参考作视觉化表达。Ma Shan Zheng 与 Noto Serif SC 是遵循 SIL Open Font License 1.1 的开源字体，许可证见 [source](source/)。
 
-开发者：**wfcsilence**
+## 贡献者 / Contributors
+
+- [wfcsilence](https://github.com/wfcsilence)：创意与项目策划、交互方向、迭代反馈及发布。
+- [Codex](https://github.com/codex)：AI 协作开发、交互与动画实现、功能测试及版本整理。
