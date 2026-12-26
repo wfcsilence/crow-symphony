@@ -1,0 +1,70 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>乌鸦交响曲 · 579 路</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#222641;color:#fff8e9;font:14px "Microsoft YaHei",sans-serif;overflow:hidden}canvas{position:fixed;inset:0;touch-action:none}header,footer{position:fixed;width:100%;text-align:center;pointer-events:none}header{top:9vh;text-shadow:0 2px 14px #23366566}small{font:12px Georgia;letter-spacing:.35em}h1{font:normal clamp(34px,4.4vw,70px)/1.25 STKaiti,KaiTi,SimSun,serif;letter-spacing:.21em;margin:14px 0 12px .21em}p{letter-spacing:.17em;margin:0}footer{bottom:max(4vh,env(safe-area-inset-bottom));display:grid;justify-items:center;gap:16px}nav{display:flex;align-items:center;gap:10px;pointer-events:auto}button{font:inherit;letter-spacing:.09em;color:inherit;border:1px solid #fef5e54d;border-radius:30px;padding:0 18px;height:42px;background:#191e34c9;cursor:pointer}button:hover{border-color:white}#play{background:#ffebba;color:#252641;height:50px;padding:0 27px;font-weight:bold}#hint{font-size:13px;letter-spacing:.09em;text-shadow:0 1px 4px #000} @media(max-width:540px){button{padding:0 12px;font-size:13px}#play{padding:0 17px}nav{gap:6px}header{top:10vh}p{font-size:12px}#hint{font-size:12px}} @media(max-height:560px){header{top:3vh}header p,small{display:none}h1{font-size:26px}footer{bottom:2vh;gap:4px}button,#play{height:34px}}
+</style>
+<canvas id="sky" aria-label="五根电线，点空位添加乌鸦，拖动改变音符，点乌鸦试听，拖离电线放飞"></canvas>
+<header><small>NO. 579　·　DUSK</small><h1>乌鸦交响曲</h1><p>每一只乌鸦，都在唱自己的音符。</p></header>
+<footer><div id="hint" aria-live="polite"></div><nav><button id="shuffle">换一群</button><button id="play">▶　听一遍</button><button id="undo">撤回</button><button id="save">收藏</button></nav></footer>
+<script>
+const $=id=>document.getElementById(id),cv=$('sky'),c=cv.getContext('2d'),bg=document.createElement('canvas'),b=bg.getContext('2d'),pi=Math.PI;
+let W,H,gap,S,L,R,seed=9,ac,start=null,step=-1,drag=null,historyList=[],flights=[],timer;
+const N=16,rand=()=> (seed=seed*16807%2147483647)/2147483647,X=i=>L+(R-L)*i/(N-1),Y=(i,j)=>H*.478+(j-2)*gap+(.5-i/15)*gap*.85+Math.sin(i*pi/15)*gap*.32;
+let birds=[[0,3],[1,2],[3,1],[4,2],[6,0],[6,3],[7,1],[9,2],[10,3],[11,4],[13,2],[14,3],[15,4]];
+function pack(){return birds.map(([i,j])=>(i*5+j).toString(36).padStart(2,'0')).join('')}
+let code=location.hash.slice(1);if(/^(?:[0-2][0-9a-z]){1,80}$/.test(code)){let a=code.match(/../g).map(x=>parseInt(x,36));if(a.every(n=>n<80))birds=[...new Set(a)].map(n=>[Math.floor(n/5),n%5])}
+function hint(msg){clearTimeout(timer);$('hint').textContent=msg||'点电线添一只 · 拖动换音 · 拖远放飞';if(msg)timer=setTimeout(()=>hint(),3200)}hint();
+function line(k,x,y,u,v,w,col){k.beginPath();k.moveTo(x,y);k.lineTo(u,v);k.strokeStyle=col;k.lineWidth=w;k.stroke()}
+function dot(k,x,y,r,col){k.fillStyle=col;k.beginPath();k.arc(x,y,r,0,pi*2);k.fill()}
+function box(k,x,y,w,h,col){k.fillStyle=col;k.fillRect(x,y,w,h)}
+function glow(k,x,y,r,col){let a=k.createRadialGradient(x,y,0,x,y,r);a.addColorStop(0,col);a.addColorStop(1,'#ffda8600');dot(k,x,y,r,a)}
+function branch(x,y,a,len,w,n,col){let u=x+Math.cos(a)*len,v=y+Math.sin(a)*len;line(b,x,y,u,v,w,col);if(n){branch(u,v,a+rand()*.5-.25,len*.82,w*.76,n-1,col);branch(u,v,a+(rand()>.5?1:-1)*(.3+rand()*.65),len*(.48+rand()*.36),w*.56,n-1,col)}}
+function resize(){
+W=innerWidth;H=innerHeight;seed=73;let d=Math.min(devicePixelRatio,2);for(let k of [b,c]){k.canvas.width=W*d;k.canvas.height=H*d;k.scale(d,d);k.lineCap='round'}cv.style.width=W+'px';cv.style.height=H+'px';
+gap=Math.min(H*.068,73);S=Math.min(gap/43,W/810,1.44);L=W*.082;R=W-L;
+let a=b.createLinearGradient(0,0,0,H);['#344d89','#627fc0','#94a7df','#ccbedc','#ffbc92','#f79372','#23223a','#131729'].forEach((z,i)=>a.addColorStop([0,.21,.39,.55,.69,.76,.84,1][i],z));box(b,0,0,W,H,a);
+for(let i=0;i<105;i++)dot(b,rand()*W,rand()*H*.35,rand()*.9,'#fffff997');
+let mx=W*.79,my=H*.276;glow(b,mx,my,80,'#fff4cf55');dot(b,mx,my,Math.min(W,H)*.021,'#fff5d6');
+for(let i=0;i<130;i++){let x=rand()*W,y=(.56+rand()*.19)*H;line(b,x,y,x+rand()*W*.24,y-rand()*5,rand()*4,'#ffe6c425')}
+for(let z=0;z<2;z++){for(let x=-5;x<W;){let w=22+rand()*75,y=H*(.80-rand()*(z?.09:.125)),col=z?'#39364e':'#706079';box(b,x,y,w,H-y,col);box(b,x+5,y-5,w*.35,6,col);if(rand()<.3){line(b,x+12,y,x+12,y-24,1,col);line(b,x+6,y-19,x+18,y-19,1,col)}
+for(let j=x+5;j<x+w-5;j+=9)for(let h=y+7;h<H*.835;h+=10)if(rand()<.35)box(b,j,h,4,5,rand()<.4?'#ffd593':'#ffcc9466');x+=w-1}}
+for(let x=0;x<W;x+=45+rand()*100)branch(x,H*.833,-1.57,rand()*H*.036+H*.023,4,9,'#26253b');
+for(let side of [0,1]){let x=side?W*.97:W*.03;line(b,x,H*.85,x,H*.29,7,'#1e2034');for(let j=0;j<5;j++){let y=Y((x-L)*15/(R-L),j);box(b,x-14,y+3,28,3,'#202035');box(b,x-4,y-5,8,9,'#171b31')}}
+for(let j=0;j<5;j++){b.beginPath();for(let x=0;x<=W;x+=1)b.lineTo(x,Y((x-L)*15/(R-L),j));b.strokeStyle='#23243a';b.lineWidth=1.65;b.stroke()}
+for(let i=0;i<7;i++)branch(-10,rand()*H*.27,-.85+rand()*1.1,Math.min(W,H)*(.045+rand()*.044),4+rand()*8,10,'#15192c');
+for(let i=0;i<4;i++)branch(W+4,H*rand()*.2,pi+rand()*.65,Math.min(W,H)*.052,5,9,'#191c32');
+for(let i=0;i<8;i++){let x=W*.17+rand()*W*.137,y=H*(.245+rand()*.055),r=3+rand()*5;line(b,x-r,y-3,x,y,1.3,'#313454');line(b,x,y,x+r,y-4,1.3,'#313454')}
+box(b,0,H*.828,W,H*.18,'#15192d');box(b,0,H*.828,W,2,'#967268');
+for(let i=0;i<W*H/6;i++)box(b,rand()*W,rand()*H,1,1,rand()<.5?'#ffffff12':'#140e3210');
+}
+resize();onresize=resize;
+const shape=new Path2D('M-21 -5 L-12 -11 Q-7 -20 1 -20 Q4 -30 11 -26 L14 -23 L21 -20 L13 -19 Q12 -5 1 -5 L-9 -7 L-20 -3Z');
+function crow(x,y,i,lit,fly=false){c.save();c.translate(x,y);c.scale((i%5===2||i%5===3?-1:1)*S,S);if(lit){glow(c,0,-12,41,'#ffed98');dot(c,0,0,3,'#fff9cd')}
+let ink='#101426';for(let a of [-3,3])line(c,a,-7,a+1,0,1.6,ink);
+c.rotate(lit?-.19:Math.sin(i*9+performance.now()*.001)*.035);c.scale(1,.93+i%3*.06);c.fillStyle=ink;c.fill(shape);dot(c,9,-23,1,lit?'#ffbd5a':'#a6abc6');
+if(lit||fly){c.translate(0,-14);c.rotate(fly?Math.sin(performance.now()*.024):.32);c.fill(new Path2D('M3 3 Q-6 -14 -25 -15 Q-16 4 3 3'))}c.restore()}
+function bus(x){c.save();c.translate(x,H*.828);let s=Math.min(H/780,W/510,1.25);c.scale(s,s);box(c,-57,-36,113,31,'#ce745b');box(c,-57,-36,113,4,'#efcfaa');box(c,-57,-31,113,19,'#232339');for(let j=-53;j<30;j+=13)box(c,j,-28,10,13,'#ffda92');box(c,36,-20,17,7,'#ffc47b');c.fillStyle='#ffd378';c.font='bold 10px monospace';c.fillText('579',35,-22);for(let j of [-35,35])dot(c,j,-6,6,'#0c1221');glow(c,55,-8,28,'#ffca6b');dot(c,55,-8,2,'white');c.restore()}
+function unlock(){ac??=new AudioContext();ac.resume()}
+function note(j){let t=ac.currentTime;for(let [m,v,d] of [[1,.16,1.65],[2,.048,.76],[3.01,.019,.32]]){let o=ac.createOscillator(),g=ac.createGain();o.frequency.value=[440,392,329.63,293.66,261.63][j]*m;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(ac.destination);o.start();o.stop(t+d+.01)}}
+function stop(){start=null;step=-1;$('play').textContent='▶　听一遍'}
+$('play').onclick=()=>{if(start!==null)return stop();if(!birds.length)return hint('先在电线上点几只乌鸦吧');unlock();start=ac.currentTime;$('play').textContent='■　停下来'};
+let flash=null;
+function draw(){c.drawImage(bg,0,0,W,H);let p=-1;
+if(start!==null){p=(ac.currentTime-start)/.52-.5;if(Math.floor(p)>step){step=Math.floor(p);birds.forEach(([i,j])=>{if(i===step)note(j)})}if(p>=16.6)stop()}
+if(start!==null&&p<16){let x=X(p);glow(c,x,H*.51,gap*2,'#fff8d936');line(c,x,H*.31,x,H*.792,1,'#fffce790')}
+birds.forEach((a,n)=>{if(drag?.a!==a)crow(X(a[0]),Y(...a),n,step===a[0]||flash===a)});
+if(drag){let {x,y}=drag,q=snap(x,y);if(q)dot(c,X(q[0]),Y(...q),5,'#ffecbb');crow(x,y,1,true,true)}
+flights=flights.filter(f=>{let t=(performance.now()-f.t)/1000;crow(f.x+t*150,f.y-t*440,1,false,true);return t<3});
+bus(start===null?X(-.5):X(p));requestAnimationFrame(draw)}draw();
+function snap(x,y){let i=Math.max(0,Math.min(15,Math.round((x-L)*15/(R-L)))),j=Math.round((y-Y(i,0))/gap);return j>=0&&j<5?[i,j]:null}
+function remember(){historyList.push(birds.slice());if(historyList.length>60)historyList.shift()}
+function hear(a){note(a[1]);flash=a;setTimeout(()=>{if(flash===a)flash=null},380)}
+function pick(x,y){return birds.find(([i,j])=>Math.abs(x-X(i))<Math.min((R-L)/30,Math.max(11,19*S))&&Math.abs(y-Y(i,j)+13*S)<Math.min(gap*.49,Math.max(15,16*S)))}
+cv.onpointerdown=e=>{if(drag)return;unlock();let x=e.clientX,y=e.clientY,a=pick(x,y);if(a){cv.setPointerCapture(e.pointerId);drag={a,x:X(a[0]),y:Y(...a),u:x,v:y,id:e.pointerId};hear(a)}else{let q=snap(x,y);if(q&&!birds.some(r=>String(r)===String(q))){remember();birds.push(q);hear(q)}}}
+cv.onpointermove=e=>{let x=e.clientX,y=e.clientY;if(drag&&drag.id===e.pointerId){drag.x=X(drag.a[0])+x-drag.u;drag.y=Y(...drag.a)+y-drag.v}else cv.style.cursor=pick(x,y)?'grab':snap(x,y)?'pointer':'default'}
+cv.onpointercancel=()=>drag=null;
+cv.onpointerup=e=>{if(!drag||drag.id!==e.pointerId)return;let {a,x,y}=drag;drag=null;let q=snap(x,y);if(q&&birds.some(r=>String(r)===String(q)))return;remember();birds=birds.filter(r=>r!==a);if(q){birds.push(q);hear(q)}else flights.push({x,y,t:performance.now()})}
+$('undo').onclick=()=>{if(historyList.length)birds=historyList.pop();else hint('还没有可以撤回的改动')}
+$('shuffle').onclick=()=>{stop();remember();birds=[];let j=3;for(let i=0;i<16;i++){if(i&&i<15&&Math.random()<.28)continue;j=Math.max(0,Math.min(4,j+Math.floor(Math.random()*5)-2));birds.push([i,i===15?4:j]);if(i%4===0&&j<3)birds.push([i,j+2])}}
+$('save').onclick=()=>{if(!birds.length)return hint('先添一只乌鸦吧');let data='<!doctype html>'+document.documentElement.outerHTML.replace(/let birds=\[.*?\];/,'let birds='+JSON.stringify(birds)+';').replace('■　停下来','▶　听一遍');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/html;charset=utf-8'}));a.download='乌鸦交响曲 · '+new Date().toLocaleDateString().replaceAll('/','-')+'.html';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);hint('已生成可以重听的网页，看看下载列表吧')}
+</script></html>
+
